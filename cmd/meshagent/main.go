@@ -11,9 +11,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 
+	"github.com/Ackenieo/ssrconnecter/cmd/meshagent/internal/tray"
 	c "github.com/Ackenieo/ssrconnecter/contracts"
 	"github.com/Ackenieo/ssrconnecter/machine/daemon"
 	"github.com/Ackenieo/ssrconnecter/machine/provider"
@@ -50,6 +52,8 @@ func main() {
 	clis := flag.String("clis", "", "comma-separated available CLIs to register (defaults to auto-detecting PATH + -provider)")
 	maxTasks := flag.Int("max-tasks", 2, "maximum concurrent tasks")
 	caps := flag.String("caps", "", "comma-separated extra machine capabilities")
+	showTray := flag.Bool("tray", runtime.GOOS == "windows", "show cloud connection in the Windows notification area")
+	theme := flag.String("tray-theme", "", "optional JSON file with Windows tray labels and colors")
 	flag.Parse()
 
 	derivedVCS := *vcsURL
@@ -105,9 +109,27 @@ func main() {
 
 	log.Printf("meshagent starting (machine_id=%s, name=%s, cloud=%s, vcs=%s, inmemory=%v, provider=%s, clis=%v, tools=%d)",
 		id.MachineID, id.Name, *cloudURL, derivedVCS, *inMemory, *prov, availCLIs, len(d.ToolSpecs()))
-	if err := d.Run(ctx); err != nil {
+	if err := runAgent(ctx, d, *showTray, *theme); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func runAgent(ctx context.Context, d *daemon.Daemon, enabled bool, theme string) error {
+	if !enabled {
+		return d.Run(ctx)
+	}
+	uiCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if err := tray.Run(uiCtx, d.ConnectionStatus, theme); err != nil {
+			log.Printf("tray unavailable: %v", err)
+		}
+	}()
+	err := d.Run(ctx)
+	cancel()
+	<-done
+	return err
 }
 
 func resolveAvailableCLIs(clisFlag, primary string) []string {

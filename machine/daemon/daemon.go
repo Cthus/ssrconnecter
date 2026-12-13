@@ -58,6 +58,7 @@ type Daemon struct {
 	pendingConfirm map[c.ConfirmID]chan c.ConfirmResult
 	cachedProjs    map[c.ProjectID]bool
 	conn           *wsSession
+	status         ConnectionStatus
 	mcpBaseURL     string
 	killed         bool
 
@@ -145,6 +146,7 @@ func New(cfg Config, ws c.Workspace) *Daemon {
 		}
 	}
 	return &Daemon{
+		status:         ConnectionStatus{State: Connecting},
 		cfg:            cfg,
 		ws:             ws,
 		prov:           prov,

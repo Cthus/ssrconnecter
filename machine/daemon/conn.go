@@ -106,6 +106,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 
 		ws, dialErr := d.dialCloud(ctx)
 		if dialErr != nil {
+			d.clearConn(nil)
 			if ctx.Err() != nil {
 				d.cancelAllSessions("daemon shutdown")
 				d.wg.Wait()
@@ -150,7 +151,6 @@ func (d *Daemon) serveConn(runCtx context.Context, ws *websocket.Conn) error {
 	ws.SetReadLimit(1 << 20)
 	sess := newWSSession(ws)
 	d.setConn(sess)
-	defer d.clearConn(sess)
 
 	connCtx, connCancel := context.WithCancel(runCtx)
 	var connWG sync.WaitGroup
@@ -158,6 +158,7 @@ func (d *Daemon) serveConn(runCtx context.Context, ws *websocket.Conn) error {
 	defer connWG.Wait()
 	defer sess.close()
 	defer connCancel()
+	defer d.clearConn(sess)
 
 	connWG.Add(1)
 	go func() {
@@ -199,6 +200,7 @@ func (d *Daemon) handleEnvelope(
 			d.abandonTasks(w.Abandon)
 			hbOnce.Do(func() {
 				interval := d.heartbeatInterval(w.HeartbeatSeconds)
+				d.recordReply(sess, interval)
 				connWG.Add(1)
 				go func() {
 					defer connWG.Done()
@@ -210,6 +212,7 @@ func (d *Daemon) handleEnvelope(
 	case c.MsgHeartbeatAck:
 		var ack c.HeartbeatAck
 		if err := env.Decode(&ack); err == nil {
+			d.recordReply(sess, 0)
 			d.abandonTasks(ack.Abandon)
 		}
 	case c.MsgTaskOffer:
@@ -366,6 +369,8 @@ func (d *Daemon) clearConn(s *wsSession) {
 	d.mu.Lock()
 	if d.conn == s {
 		d.conn = nil
+		d.status.State = Reconnecting
+		d.status.HeartbeatInterval = 0
 	}
 	d.mu.Unlock()
 }
