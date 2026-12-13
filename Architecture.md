@@ -25,7 +25,8 @@
 
 ### `cmd/` — 进程组装入口
 - `cmd/meshd/{main,app,http_api,migrate,audit_pg,grants_pg,meshd_test}.go`：云端单二进制组装、内嵌幂等 SQL 迁移、Postgres 审计/Grant、REST 管理接口与租约清扫
-- `cmd/meshagent/{main,register,register_test}.go`：机器端守护进程入口（支持 `mcp-stdio`/`mcp-config` 子模式、`-clis` 多 CLI 自动探测注册、免验证自注册与本地 `machine.json` 凭证持久化及 `wsclient.NewGit` / `-inmemory` 切换）
+- `cmd/meshagent/{main,register,register_test}.go`：机器端守护进程入口（支持 `mcp-stdio`/`mcp-config` 子模式、`-clis` 多 CLI 自动探测注册、免验证自注册与本地 `machine.json` 凭证持久化及 `wsclient.NewGit` / `-inmemory` 切换、`-monitor-only` 只握手心跳、`-tray`/`-tray-theme` 与 `-gui`/`-gui-port`/`-gui-dir` 并行的展示层）
+- `cmd/meshagent/internal/{tray,dashboard}/`：Windows 通知区状态托盘与回环只读 HTML 面板（内嵌 `index.html`/`style.css`/`app.js`，`-gui-dir` 逐请求覆盖，状态来自 `(*Daemon).ConnectionStatus()`，不含凭据）
 - `cmd/meshctl/main.go`：管理员与派单 CLI 入口，转调 `cli.Run`
 
 ### `cloud/` — 云端业务实现
@@ -39,7 +40,7 @@
 - `cloud/vcs/{vcs,backend,guard,promote,vcs_test}.go`：`/git/` 裸仓库 Smart-HTTP（3 并发信号量、pre-CGI pkt-line 与 `pre-receive` 双重只追加防线及 `Promoter`）
 
 ### `machine/` & `cli/` — 机器端与命令行实现
-- `machine/daemon/{daemon,conn,runner,subagent,mcp_http,mcp_stdio,tools,daemon_test}.go`：出站 WebSocket 重连续租、`127.0.0.1:0` JSON-RPC MCP 宿主、15 工具路由及写后自动快照
+- `machine/daemon/{daemon,conn,status,runner,subagent,mcp_http,mcp_stdio,tools,daemon_test}.go`：出站 WebSocket 重连续租、无凭据连接状态快照（`ConnectionStatus`，超过 3 倍心跳判 `stale`）、`127.0.0.1:0` JSON-RPC MCP 宿主、15 工具路由及写后自动快照
 - `machine/provider/{provider,mcp_config,agy,claude,codex,opencode,gemini,script,job_windows,job_unix,provider_test,mcp_config_test}.go`：统一 MCP 多 CLI 翻译注入（AGY/Claude/Codex/OpenCode/Gemini/Script）与 Windows Job Object（`KILL_ON_JOB_CLOSE`）/ Unix 进程组清理
 - `machine/wsclient/{wsclient,git,repo,trailers,offline,wsclient_test}.go`：Git `--filter=blob:none` 部分克隆、`--no-cone` 稀疏检出、`SnapshotMeta` Trailer 与 `pending.jsonl` 离线补推
 - `cli/{cli,client,commands,mcp_serve,ide_install,ide_store,ide_skill,cli_test,ide_test}.go`：`meshctl` 完整 REST 客户端、常驻 IDE MCP Server（`mcp-serve`）、`agyide`/`gptide`/`cursor`/`vscode` 一键配置与 Skill 安装器及全部子命令实现
