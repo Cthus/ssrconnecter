@@ -85,11 +85,13 @@ func (d *Daemon) Run(ctx context.Context) error {
 	if d.cfg.CloudURL == "" {
 		return c.Errorf(c.CodeInvalidArgument, "cloud url is required")
 	}
-	mcpStop, err := d.startMCPServer()
-	if err != nil {
-		return err
+	if !d.cfg.MonitorOnly {
+		mcpStop, err := d.startMCPServer()
+		if err != nil {
+			return err
+		}
+		defer mcpStop()
 	}
-	defer mcpStop()
 
 	backoff := d.cfg.ReconnectBase
 	for {
@@ -193,6 +195,9 @@ func (d *Daemon) handleEnvelope(
 	hbOnce *sync.Once,
 	env c.Envelope,
 ) error {
+	if d.cfg.MonitorOnly && env.Type != c.MsgWelcome && env.Type != c.MsgHeartbeatAck && env.Type != c.MsgKill {
+		return nil
+	}
 	switch env.Type {
 	case c.MsgWelcome:
 		var w c.Welcome
@@ -207,7 +212,9 @@ func (d *Daemon) handleEnvelope(
 					d.heartbeatLoop(connCtx, sess, interval)
 				}()
 			})
-			d.claimOffers(connCtx, sess, w.PendingOffers)
+			if !d.cfg.MonitorOnly {
+				d.claimOffers(connCtx, sess, w.PendingOffers)
+			}
 		}
 	case c.MsgHeartbeatAck:
 		var ack c.HeartbeatAck
@@ -270,7 +277,7 @@ func (d *Daemon) sendHello(ctx context.Context, sess *wsSession) error {
 	}
 	d.mu.Unlock()
 
-	env, err := c.NewEnvelope(c.MsgHello, c.Hello{
+	hello := c.Hello{
 		Machine:        mid,
 		AgentVersion:   d.cfg.AgentVersion,
 		OS:             runtime.GOOS,
@@ -280,7 +287,12 @@ func (d *Daemon) sendHello(ctx context.Context, sess *wsSession) error {
 		MaxTasks:       d.cfg.MaxTasks,
 		CachedProjects: projs,
 		Running:        d.runningTasks(),
-	})
+	}
+	if d.cfg.MonitorOnly {
+		hello.Capabilities = []string{"monitor"}
+		hello.Tools, hello.Providers, hello.MaxTasks = nil, nil, 0
+	}
+	env, err := c.NewEnvelope(c.MsgHello, hello)
 	if err != nil {
 		return err
 	}

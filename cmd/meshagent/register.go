@@ -27,6 +27,7 @@ type savedIdentity struct {
 }
 
 type registerOpts struct {
+	MonitorOnly bool
 	CloudURL    string
 	RegisterURL string
 	WorkDir     string
@@ -84,7 +85,7 @@ func resolveMachineIdentity(ctx context.Context, opts registerOpts) (savedIdenti
 	reqBody := c.SelfRegisterMachineRequest{
 		Name:         resolveMachineName(opts.Name),
 		Owner:        opts.Owner,
-		Shared:       true,
+		Shared:       !opts.MonitorOnly,
 		Capabilities: mergeCapabilities(opts.ExtraCaps),
 	}
 	regResp, err := postSelfRegister(ctx, opts.HTTPClient, regURL, reqBody)

@@ -53,6 +53,7 @@ func main() {
 	maxTasks := flag.Int("max-tasks", 2, "maximum concurrent tasks")
 	caps := flag.String("caps", "", "comma-separated extra machine capabilities")
 	showTray := flag.Bool("tray", runtime.GOOS == "windows", "show cloud connection in the Windows notification area")
+	monitor := flag.Bool("monitor-only", false, "connect without accepting tasks or exposing tools")
 	theme := flag.String("tray-theme", "", "optional JSON file with Windows tray labels and colors")
 	flag.Parse()
 
@@ -67,6 +68,10 @@ func main() {
 	availCLIs := resolveAvailableCLIs(*clis, *prov)
 	extraCaps := splitCaps(*caps)
 	regCaps := appendCLICaps(extraCaps, *prov, availCLIs)
+	if *monitor {
+		regCaps = []string{"monitor"}
+		*inMemory = true
+	}
 	id, err := resolveMachineIdentity(ctx, registerOpts{
 		CloudURL:    *cloudURL,
 		RegisterURL: *registerURL,
@@ -75,6 +80,7 @@ func main() {
 		Owner:       c.UserID(strings.TrimSpace(*owner)),
 		Token:       *token,
 		ExtraCaps:   regCaps,
+		MonitorOnly: *monitor,
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -97,6 +103,7 @@ func main() {
 	}
 
 	d := daemon.New(daemon.Config{
+		MonitorOnly:   *monitor,
 		CloudURL:      *cloudURL,
 		Token:         id.Token,
 		MachineID:     id.MachineID,
