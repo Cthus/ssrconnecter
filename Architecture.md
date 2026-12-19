@@ -26,7 +26,7 @@
 ### `cmd/` — 进程组装入口
 - `cmd/meshd/{main,app,http_api,migrate,audit_pg,grants_pg,meshd_test}.go`：云端单二进制组装、内嵌幂等 SQL 迁移、Postgres 审计/Grant、REST 管理接口与租约清扫
 - `cmd/meshagent/{main,register,register_test}.go`：机器端守护进程入口（支持 `mcp-stdio`/`mcp-config` 子模式、`-clis` 多 CLI 自动探测注册、免验证自注册与本地 `machine.json` 凭证持久化及 `wsclient.NewGit` / `-inmemory` 切换、`-monitor-only` 只握手心跳、`-tray`/`-tray-theme` 与 `-gui`/`-gui-port`/`-gui-dir` 并行的展示层）
-- `cmd/meshagent/internal/{tray,dashboard}/`：Windows 通知区状态托盘与回环只读 HTML 面板（内嵌 `index.html`/`style.css`/`app.js`，`-gui-dir` 逐请求覆盖，状态来自 `(*Daemon).ConnectionStatus()`，不含凭据）
+- `cmd/meshagent/internal/{tray,dashboard}/`：Windows 通知区 / macOS 菜单栏状态托盘（macOS 需 cgo+Xcode 构建，无 cgo 为桩）与回环只读 HTML 面板（内嵌 `index.html`/`style.css`/`app.js` 与本地 Bootstrap 5.3 深色预设 `vendor/bootstrap.min.css`，`-gui-dir` 逐请求覆盖，状态来自 `(*Daemon).ConnectionStatus()`，不含凭据）
 - `cmd/meshctl/main.go`：管理员与派单 CLI 入口，转调 `cli.Run`
 
 ### `cloud/` — 云端业务实现
